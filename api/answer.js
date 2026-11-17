@@ -1,3 +1,5 @@
+const SITE = 'the beginning of us.';
+
 export default async function handler(request, response) {
   if (request.method !== 'POST') {
     response.setHeader('Allow', 'POST');
@@ -9,28 +11,38 @@ export default async function handler(request, response) {
     return response.status(400).json({ error: 'Unknown answer' });
   }
 
+  const sentAt = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
+  const title = answer === 'yes' ? 'She said yes.' : 'She said no.';
+  const text = `She opened the note and chose ${answer.toUpperCase()}.\n\n${sentAt}`;
+
+  const results = await Promise.allSettled([push(title, text), email(title, text)]);
+  const delivered = results.some((result) => result.status === 'fulfilled' && result.value);
+  console.log('notify', results.map((result) => (result.status === 'fulfilled' ? result.value : result.reason?.message)));
+
+  return delivered
+    ? response.status(204).end()
+    : response.status(502).json({ error: 'Notification failed' });
+}
+
+async function push(title, message) {
+  const topic = process.env.NTFY_TOPIC;
+  if (!topic) return false;
+  const result = await fetch(`https://ntfy.sh/${topic}`, {
+    method: 'POST',
+    headers: { Title: title, Priority: 'high', Tags: 'heart' },
+    body: message,
+  });
+  return result.ok;
+}
+
+async function email(title, message) {
   const key = process.env.RESEND_API_KEY;
   const to = process.env.NOTIFY_EMAIL;
-  if (!key || !to) {
-    return response.status(503).json({ error: 'Not configured' });
-  }
-
-  const sentAt = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
-  const body = {
-    from: 'the beginning of us. <onboarding@resend.dev>',
-    to: [to],
-    subject: answer === 'yes' ? 'She said yes.' : 'She said no.',
-    text: answer === 'yes'
-      ? `She opened the note and chose YES.\n\n${sentAt}`
-      : `She opened the note and chose NO.\n\n${sentAt}`,
-  };
-
+  if (!key || !to) return false;
   const result = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ from: `${SITE} <onboarding@resend.dev>`, to: [to], subject: title, text: message }),
   });
-
-  if (!result.ok) return response.status(502).json({ error: 'Email failed' });
-  return response.status(204).end();
+  return result.ok;
 }
