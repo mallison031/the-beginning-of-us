@@ -30,11 +30,12 @@ async function expectNoOverflow(page) {
 test('the cover waits for one tap before revealing the note', async ({ page }) => {
   await page.goto('/');
   const cover = page.getByRole('button', { name: /tap to begin/i });
-  await expect(cover).toBeFocused();
+  const nameField = page.getByLabel('Your name');
+  await expect(nameField).toBeFocused();
   await expect(page.getByText('Turn your sound up. This one comes with a song.')).toBeVisible();
   expect(await page.locator('#intro-audio').evaluate((audio) => audio.paused)).toBe(true);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await cover.press('Enter');
+  await nameField.press('Enter');
   await expect(page.getByRole('button', { name: 'Open the envelope — for you, obviously.', exact: true })).toBeFocused();
   await expect(cover).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Skip to the note' })).not.toHaveAttribute('inert');
@@ -94,7 +95,7 @@ test('respects reduced motion and allows motion to be stopped mid-open', async (
 test('supports keyboard opening, acceptance and returning', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /tap to begin/i })).toBeFocused();
+  await expect(page.getByLabel('Your name')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Open the envelope — for you, obviously.', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');

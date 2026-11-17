@@ -52,17 +52,23 @@ app.innerHTML = `
     </footer>
   </div>
   <div class="confetti" aria-hidden="true"></div>
-  <button class="cover" type="button">
+  <div class="cover">
     <span class="cover-mark" aria-hidden="true">${doodleHeart}</span>
     <span class="cover-eyebrow">A LITTLE NOTE BEFORE WE START</span>
-    <span class="cover-title">the beginning<br><em>of us.</em></span>
+    <p class="cover-title">the beginning<br><em>of us.</em></p>
+    <label class="cover-field" for="visitor-name">
+      <span>Your name</span>
+      <input id="visitor-name" name="name" type="text" maxlength="40" autocomplete="given-name" placeholder="type it here">
+    </label>
     <span class="cover-hint">Turn your sound up. This one comes with a song.</span>
-    <span class="cover-cta">Tap to begin ${icon('heart')}</span>
-  </button>
+    <button class="cover-cta" type="button">Tap to begin ${icon('heart')}</button>
+  </div>
 `;
 const main = document.querySelector('#main');
 const motionToggle = document.querySelector('.motion-toggle');
 const cover = document.querySelector('.cover');
+const coverName = document.querySelector('#visitor-name');
+let visitorName = '';
 
 function updateMotion() {
   document.documentElement.dataset.motion = motionEnabled ? 'on' : 'off';
@@ -157,7 +163,7 @@ function showQuestion() {
     <button type="button" class="back-button text-button">${icon('back')} Back to the envelope</button>
     <section class="letter-sheet" aria-labelledby="question-title">
       <div class="letter-topline"><span>A NOTE FROM ${escapeHtml(invitation.senderName ? invitation.senderName.toUpperCase() : 'ME TO YOU')}</span>${icon('heart')}</div>
-      <p class="salutation">Hey ${escapeHtml(invitation.recipientName || 'you')},</p>
+      <p class="salutation">Hey ${escapeHtml(visitorName || invitation.recipientName || 'you')},</p>
       <p class="letter-message">${escapeHtml(invitation.message)}</p>
       <h1 id="question-title" tabindex="-1">${escapeHtml(invitation.question)}</h1>
       <p class="question-postscript">Not just a date. The start of our little story.</p>
@@ -172,7 +178,7 @@ function showQuestion() {
   `;
   main.querySelector('.back-button').addEventListener('click', () => showIntro({ focus: true }));
   main.querySelector('.accept-button').addEventListener('click', () => {
-    reportAnswer('yes');
+    reportAnswer('yes', visitorName);
     showAccepted();
   });
   const noButton = main.querySelector('.decline-button');
@@ -192,7 +198,7 @@ function showQuestion() {
       touchDodged = false;
       return;
     }
-    reportAnswer('no');
+    reportAnswer('no', visitorName);
     showDeclined();
   });
   focusHeading();
@@ -320,22 +326,30 @@ document.querySelector('.wordmark').addEventListener('click', (event) => {
   showIntro({ focus: true });
 });
 
-function dismissCover(event) {
+function dismissCover({ keyboard = false } = {}) {
   if (!coverOpen) return;
   coverOpen = false;
+  visitorName = coverName.value.replace(/\s+/g, ' ').trim().slice(0, 40);
   startIntroAudio();
-  cover.disabled = true;
+  cover.inert = true;
   cover.classList.add('is-dismissed');
   document.querySelector('.site-shell').removeAttribute('inert');
   document.querySelector('.skip-link')?.removeAttribute('inert');
-  if (event.detail === 0) main.querySelector('.envelope').focus({ preventScroll: true });
-  else cover.blur();
+  if (keyboard) main.querySelector('.envelope').focus({ preventScroll: true });
+  else coverName.blur();
   window.setTimeout(() => cover.remove(), 520);
 }
 
-cover.addEventListener('click', dismissCover);
+cover.querySelector('.cover-cta').addEventListener('click', (event) => {
+  dismissCover({ keyboard: event.detail === 0 });
+});
+coverName.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  dismissCover({ keyboard: true });
+});
 document.querySelector('.skip-link').setAttribute('inert', '');
-cover.focus({ preventScroll: true });
+coverName.focus({ preventScroll: true });
 
 updateMotion();
 showIntro();

@@ -11,9 +11,10 @@ export default async function handler(request, response) {
     return response.status(400).json({ error: 'Unknown answer' });
   }
 
+  const name = cleanName(request.body?.name);
   const sentAt = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
-  const title = answer === 'yes' ? 'She said yes.' : 'She said no.';
-  const text = `She opened the note and chose ${answer.toUpperCase()}.\n\n${sentAt}`;
+  const title = `${name} said ${answer}.`;
+  const text = `${name} opened the note and chose ${answer.toUpperCase()}.\n\n${sentAt}`;
 
   const results = await Promise.allSettled([push(title, text), email(title, text)]);
   const delivered = results.some((result) => result.status === 'fulfilled' && result.value);
@@ -22,6 +23,16 @@ export default async function handler(request, response) {
   return delivered
     ? response.status(204).end()
     : response.status(502).json({ error: 'Notification failed' });
+}
+
+function cleanName(value) {
+  if (typeof value !== 'string') return 'Someone';
+  const cleaned = value
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40);
+  return cleaned || 'Someone';
 }
 
 async function push(title, message) {
