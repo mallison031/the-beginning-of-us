@@ -337,6 +337,14 @@ function receiptActions() {
       <button type="button" class="text-button receipt-view">${icon('link')} Your receipt</button>
       <button type="button" class="text-button receipt-copy">Copy link</button>
     </div>
+    <form class="receipt-mail" novalidate>
+      <label for="receipt-email">Or have it mailed to you</label>
+      <div class="receipt-mail-row">
+        <input id="receipt-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
+        <button type="submit" class="text-button receipt-send">Send</button>
+      </div>
+      <p class="receipt-status" role="status" aria-live="polite"></p>
+    </form>
   `;
 }
 
@@ -352,6 +360,46 @@ function wireReceiptActions() {
     } catch {
       copy.textContent = 'Copy failed — open your receipt and save the address';
     }
+  });
+  wireReceiptMail();
+}
+
+function wireReceiptMail() {
+  const form = main.querySelector('.receipt-mail');
+  if (!form || !visitorAnswer) return;
+  const input = form.querySelector('input');
+  const send = form.querySelector('.receipt-send');
+  const status = form.querySelector('.receipt-status');
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const email = input.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      status.textContent = 'That email looks a little off.';
+      input.focus();
+      return;
+    }
+    send.disabled = true;
+    status.textContent = 'Sending…';
+    try {
+      const response = await fetch('/api/receipt', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email, name: visitorAnswer.name, answer: visitorAnswer.answer }),
+      });
+      if (response.ok) {
+        status.textContent = `On its way to ${email}.`;
+        input.disabled = true;
+        send.textContent = 'Sent';
+        return;
+      }
+      status.textContent = response.status === 503
+        ? 'Mail is not switched on yet — your receipt link still works.'
+        : 'That did not go through. Your receipt link still works.';
+    } catch {
+      status.textContent = 'That did not go through. Your receipt link still works.';
+    }
+    send.disabled = false;
   });
 }
 

@@ -62,6 +62,43 @@ test('the accepted screen offers a receipt she can open', async ({ page }) => {
   await expect(page.locator('.receipt-details')).toContainText('Yes');
 });
 
+test('the result screen can mail the receipt to the visitor', async ({ page }) => {
+  await page.route('**/api/answer', (route) => route.fulfill({ status: 204 }));
+  const mails = [];
+  await page.route('**/api/receipt', (route) => {
+    mails.push(route.request().postDataJSON());
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/');
+  await page.getByLabel('Your name').fill('Amara');
+  await page.getByRole('button', { name: /tap to begin/i }).click();
+  await page.getByRole('button', { name: /^Open the envelope/ }).click();
+  await page.getByRole('button', { name: 'YES', exact: true }).click();
+  await page.getByLabel('Or have it mailed to you').fill('amara@example.com');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.locator('.receipt-status')).toHaveText('On its way to amara@example.com.');
+  expect(mails).toEqual([{ email: 'amara@example.com', name: 'Amara', answer: 'yes' }]);
+  await expect(page.getByRole('button', { name: 'Sent' })).toBeDisabled();
+});
+
+test('a malformed email is caught before anything is sent', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/answer', (route) => route.fulfill({ status: 204 }));
+  const mails = [];
+  await page.route('**/api/receipt', (route) => {
+    mails.push(route.request().postDataJSON());
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: /tap to begin/i }).click();
+  await page.getByRole('button', { name: /^Open the envelope/ }).click();
+  await page.getByRole('button', { name: 'NO', exact: true }).click();
+  await page.getByLabel('Or have it mailed to you').fill('amara@example');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.locator('.receipt-status')).toHaveText('That email looks a little off.');
+  expect(mails).toHaveLength(0);
+});
+
 test('a receipt link opens the receipt with no cover', async ({ page }) => {
   const token = Buffer.from(JSON.stringify({ n: 'Amara Bello', a: 'yes', t: Date.UTC(2026, 10, 18, 12, 0) })).toString('base64url');
   await page.goto(`/#receipt=${token}`);
