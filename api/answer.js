@@ -63,8 +63,27 @@ async function push(title, message) {
 }
 
 async function send(to, subject, text) {
+  if (!to) return false;
+  const brevoKey = process.env.BREVO_API_KEY;
+  const sender = process.env.SENDER_EMAIL;
+
+  if (brevoKey && sender) {
+    const result = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'api-key': brevoKey, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({
+        sender: { email: sender, name: SITE },
+        to: [{ email: to }],
+        subject,
+        textContent: text,
+      }),
+    });
+    if (!result.ok) console.log('brevo', result.status, await result.text());
+    return result.ok;
+  }
+
   const key = process.env.RESEND_API_KEY;
-  if (!key || !to) return false;
+  if (!key) return false;
   const result = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
