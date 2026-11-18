@@ -54,14 +54,9 @@ button { background: none; }
 .cover-eyebrow { font-size: 9px; letter-spacing: 2.4px; font-weight: 500; color: var(--accent); }
 .cover-title { display: block; max-width: 720px; margin: 26px 0 20px; font: 400 clamp(52px, 8vw, 92px)/0.98 var(--display); letter-spacing: -2.6px; text-wrap: balance; }
 .cover-title em { color: var(--accent); }
-.cover-fields { display: flex; flex-direction: column; gap: 18px; width: min(320px, 78vw); margin-top: 30px; }
-.cover-field { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.cover-field { display: flex; flex-direction: column; gap: 8px; width: min(320px, 78vw); margin-top: 30px; }
 .cover-field > span { font-size: 9px; letter-spacing: 2.4px; font-weight: 500; color: var(--muted); text-transform: uppercase; }
-.cover-field > span em { font-style: normal; letter-spacing: 1.6px; font-weight: 400; }
-.cover-error { min-height: 0; margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--accent-dark); }
-.cover-error:empty { display: none; }
 .cover-field input { width: 100%; padding: 8px 2px 12px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--ink); font: 24px/1.2 var(--display); text-align: center; }
-.cover-field input[type="email"] { font-size: 17px; letter-spacing: 0.2px; }
 .cover-field input::placeholder { color: var(--muted); font-style: italic; opacity: 0.7; }
 .cover-field input:focus-visible { outline: none; border-bottom-color: var(--accent); }
 .cover-hint { margin-top: 26px; font-size: 14px; line-height: 1.8; color: var(--muted); max-width: 380px; }
@@ -71,7 +66,7 @@ button { background: none; }
   .cover { padding: 26px 20px; }
   .cover-mark { width: 48px; height: 46px; margin-bottom: 16px; }
   .cover-title { margin: 14px 0 10px; font-size: clamp(38px, 11vw, 58px); letter-spacing: -1.6px; }
-  .cover-fields { margin-top: 18px; gap: 12px; }
+  .cover-field { margin-top: 18px; }
   .cover-hint { margin-top: 16px; font-size: 13px; }
   .cover-cta { margin-top: 20px; padding-top: 16px; font-size: 24px; }
 }
@@ -168,6 +163,14 @@ h1 em { font-weight: 400; color: var(--accent); }
 .promise-signature { display: flex; align-items: center; justify-content: center; gap: 10px; font: 25px var(--hand); color: var(--accent); }
 .promise-signature .icon { width: 17px; height: 17px; }
 .rethink-button, .restart-button { display: flex; margin: 20px auto 0; color: var(--muted); }
+.receipt-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 22px; margin-top: 26px; }
+.receipt-actions .text-button { color: var(--accent); }
+.receipt-actions .receipt-copy { color: var(--muted); }
+.receipt-details { display: flex; flex-direction: column; gap: 14px; max-width: 340px; margin: 36px auto 0; }
+.receipt-details > div { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.receipt-details dt { font-size: 9px; letter-spacing: 2.2px; color: var(--muted); text-transform: uppercase; }
+.receipt-details dd { font: 400 22px/1.3 var(--display); }
+.receipt-content .result-description { margin-top: 34px; }
 .pressed-flower { width: 82px; height: 112px; color: var(--sage); margin: 0 auto 30px; }
 .pressed-flower svg { width: 100%; height: 100%; }
 .declined-content .result-description { margin-top: 28px; }

@@ -15,9 +15,46 @@ const icons = {
   back: '<path d="M20 12H4m6-6-6 6 6 6"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
   play: '<path d="m8 5 11 7-11 7Z"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.1 0l2.9-2.9a5 5 0 0 0-7.1-7.1L11.5 4.4M14 11a5 5 0 0 0-7.1 0L4 13.9a5 5 0 0 0 7.1 7.1l1.4-1.4"/>',
+  check: '<path d="m5 13 4 4L19 7"/>',
 };
 const icon = (name, className = '') => `<svg class="icon ${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+
+function encodeReceipt(data) {
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeReceipt(token) {
+  try {
+    const binary = atob(token.replace(/-/g, '+').replace(/_/g, '/'));
+    const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, (character) => character.charCodeAt(0))));
+    if (data.a !== 'yes' && data.a !== 'no') return null;
+    return {
+      name: typeof data.n === 'string' ? data.n.slice(0, 40) : '',
+      answer: data.a,
+      at: Number(data.t) || 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+let visitorAnswer = null;
+
+function buildReceipt(answer) {
+  visitorAnswer = { name: visitorName, answer, at: Date.now() };
+  const token = encodeReceipt({ n: visitorAnswer.name, a: answer, t: visitorAnswer.at });
+  return `${window.location.origin}${window.location.pathname}#receipt=${token}`;
+}
+
+function receiptFromUrl() {
+  const match = window.location.hash.match(/^#receipt=([A-Za-z0-9_-]+)$/);
+  return match ? decodeReceipt(match[1]) : null;
+}
+
+const receiptFromUrlValue = receiptFromUrl();
 
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 let motionEnabled = !motionPreference.matches;
@@ -52,37 +89,24 @@ app.innerHTML = `
     </footer>
   </div>
   <div class="confetti" aria-hidden="true"></div>
-  <div class="cover">
+  ${receiptFromUrlValue ? '' : `<div class="cover">
     <span class="cover-mark" aria-hidden="true">${doodleHeart}</span>
     <span class="cover-eyebrow">A LITTLE NOTE BEFORE WE START</span>
     <p class="cover-title">the beginning<br><em>of us.</em></p>
-    <div class="cover-fields">
-      <label class="cover-field" for="visitor-name">
-        <span>Your name</span>
-        <input id="visitor-name" name="name" type="text" maxlength="40" autocomplete="given-name" placeholder="type it here">
-      </label>
-      <label class="cover-field" for="visitor-email">
-        <span>Your email <em>optional</em></span>
-        <input id="visitor-email" name="email" type="email" maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com">
-      </label>
-    </div>
-    <p class="cover-error" role="status" aria-live="polite"></p>
+    <label class="cover-field" for="visitor-name">
+      <span>Your name</span>
+      <input id="visitor-name" name="name" type="text" maxlength="40" autocomplete="given-name" placeholder="type it here">
+    </label>
     <span class="cover-hint">Turn your sound up. This one comes with a song.</span>
     <button class="cover-cta" type="button">Tap to begin ${icon('heart')}</button>
-  </div>
+  </div>`}
 `;
 const main = document.querySelector('#main');
 const motionToggle = document.querySelector('.motion-toggle');
 const cover = document.querySelector('.cover');
 const coverName = document.querySelector('#visitor-name');
-const coverEmail = document.querySelector('#visitor-email');
-const coverError = document.querySelector('.cover-error');
 let visitorName = '';
-let visitorEmail = '';
-
-function looksLikeEmail(value) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
-}
+let visitorReceipt = '';
 
 function updateMotion() {
   document.documentElement.dataset.motion = motionEnabled ? 'on' : 'off';
@@ -192,7 +216,8 @@ function showQuestion() {
   `;
   main.querySelector('.back-button').addEventListener('click', () => showIntro({ focus: true }));
   main.querySelector('.accept-button').addEventListener('click', () => {
-    reportAnswer('yes', { name: visitorName, email: visitorEmail });
+    reportAnswer('yes', visitorName);
+    visitorReceipt = buildReceipt('yes');
     showAccepted();
   });
   const noButton = main.querySelector('.decline-button');
@@ -212,7 +237,8 @@ function showQuestion() {
       touchDodged = false;
       return;
     }
-    reportAnswer('no', { name: visitorName, email: visitorEmail });
+    reportAnswer('no', visitorName);
+    visitorReceipt = buildReceipt('no');
     showDeclined();
   });
   focusHeading();
@@ -272,9 +298,11 @@ function showAccepted() {
         <p>${escapeHtml(invitation.promise)}</p>
         <div class="promise-signature">You + me. ${icon('heart')}</div>
       </div>
+      ${receiptActions()}
       <button type="button" class="text-button rethink-button">${icon('back')} Back to the question</button>
     </section>
   `;
+  wireReceiptActions();
   main.querySelector('.rethink-button').addEventListener('click', () => {
     clearTimeout(burstTimer);
     document.querySelector('.confetti').replaceChildren();
@@ -294,10 +322,69 @@ function showDeclined() {
       <p class="eyebrow">NO AWKWARDNESS, PROMISE</p>
       <h1 id="result-title" tabindex="-1">That's completely<br><em>okay.</em></h1>
       <p class="result-description">I'm glad I asked. Thanks for being honest with me.<br>No pressure, and no hard feelings.<br>Just a little note, and a smile.</p>
+      ${receiptActions()}
       <button type="button" class="text-button restart-button">${icon('back')} Back to the note</button>
     </section>
   `;
+  wireReceiptActions();
   main.querySelector('.restart-button').addEventListener('click', () => showIntro({ focus: true }));
+  focusHeading();
+}
+
+function receiptActions() {
+  return `
+    <div class="receipt-actions">
+      <button type="button" class="text-button receipt-view">${icon('link')} Your receipt</button>
+      <button type="button" class="text-button receipt-copy">Copy link</button>
+    </div>
+  `;
+}
+
+function wireReceiptActions() {
+  main.querySelector('.receipt-view')?.addEventListener('click', () => {
+    if (visitorAnswer) showReceipt(visitorAnswer);
+  });
+  const copy = main.querySelector('.receipt-copy');
+  copy?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(visitorReceipt);
+      copy.innerHTML = `${icon('check')} Link copied`;
+    } catch {
+      copy.textContent = 'Copy failed — open your receipt and save the address';
+    }
+  });
+}
+
+function showReceipt(receipt) {
+  currentView = 'receipt';
+  clearTimeout(burstTimer);
+  document.querySelector('.confetti')?.replaceChildren();
+  updateChapter('03', 'YOUR RECEIPT');
+  main.className = 'result-main';
+  const when = receipt.at
+    ? new Date(receipt.at).toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' })
+    : '';
+  const said = receipt.answer === 'yes' ? 'Yes' : 'No';
+  main.innerHTML = `
+    <section class="result-content receipt-content" aria-labelledby="result-title">
+      <div class="result-heart" aria-hidden="true">${doodleHeart}</div>
+      <p class="eyebrow">YOUR RECEIPT</p>
+      <h1 id="result-title" tabindex="-1">You said<br><em>${said.toLowerCase()}.</em></h1>
+      <dl class="receipt-details">
+        ${receipt.name ? `<div><dt>Name</dt><dd>${escapeHtml(receipt.name)}</dd></div>` : ''}
+        <div><dt>Answer</dt><dd>${said}</dd></div>
+        ${when ? `<div><dt>Kept</dt><dd>${escapeHtml(when)}</dd></div>` : ''}
+      </dl>
+      <p class="result-description">This page lives in that link. Bookmark it,<br>and it stays exactly like this.</p>
+      <button type="button" class="text-button restart-button">${icon('back')} Back to the note</button>
+    </section>
+  `;
+  main.querySelector('.restart-button').addEventListener('click', () => {
+    window.history.replaceState(null, '', window.location.pathname);
+    showIntro({ focus: true });
+  });
+  document.querySelector('.site-shell').removeAttribute('inert');
+  document.querySelector('.skip-link')?.removeAttribute('inert');
   focusHeading();
 }
 
@@ -340,23 +427,10 @@ document.querySelector('.wordmark').addEventListener('click', (event) => {
   showIntro({ focus: true });
 });
 
-function readCover() {
-  const email = coverEmail.value.trim();
-  if (email && !looksLikeEmail(email)) {
-    coverError.textContent = 'That email looks a little off — mind checking it?';
-    coverEmail.focus({ preventScroll: true });
-    return false;
-  }
-  coverError.textContent = '';
-  visitorName = coverName.value.replace(/\s+/g, ' ').trim().slice(0, 40);
-  visitorEmail = email.slice(0, 254);
-  return true;
-}
-
 function dismissCover({ keyboard = false } = {}) {
   if (!coverOpen) return;
-  if (!readCover()) return;
   coverOpen = false;
+  visitorName = coverName.value.replace(/\s+/g, ' ').trim().slice(0, 40);
   startIntroAudio();
   cover.inert = true;
   cover.classList.add('is-dismissed');
@@ -367,18 +441,20 @@ function dismissCover({ keyboard = false } = {}) {
   window.setTimeout(() => cover.remove(), 520);
 }
 
-cover.querySelector('.cover-cta').addEventListener('click', (event) => {
-  dismissCover({ keyboard: event.detail === 0 });
-});
-for (const field of [coverName, coverEmail]) {
-  field.addEventListener('keydown', (event) => {
+if (receiptFromUrlValue) {
+  showReceipt(receiptFromUrlValue);
+} else {
+  cover.querySelector('.cover-cta').addEventListener('click', (event) => {
+    dismissCover({ keyboard: event.detail === 0 });
+  });
+  coverName.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
     dismissCover({ keyboard: true });
   });
+  document.querySelector('.skip-link').setAttribute('inert', '');
+  coverName.focus({ preventScroll: true });
+  showIntro();
 }
-document.querySelector('.skip-link').setAttribute('inert', '');
-coverName.focus({ preventScroll: true });
 
 updateMotion();
-showIntro();
