@@ -24,7 +24,7 @@ export default async function handler(request, response) {
   const token = Buffer.from(JSON.stringify({ n: name === 'Someone' ? '' : name, a: answer, t: at })).toString('base64url');
   const site = (process.env.SITE_URL || request.headers.origin || '').replace(/\/$/, '');
   const link = `${site}/#receipt=${token}`;
-  const when = new Date(at).toLocaleString('en-US', { timeZone: 'America/New_York' });
+  const when = new Date(at).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'long', timeStyle: 'short' });
 
   const text = [
     name === 'Someone' ? 'Hi,' : `Hi ${name},`,
@@ -49,6 +49,20 @@ export default async function handler(request, response) {
   }
 
   if (!result.ok) return response.status(502).json({ error: 'Mail did not go through' });
+
+  // Apps Script answers 200 even when it fails, sometimes with an HTML error page.
+  let confirmed = false;
+  try {
+    const type = result.headers?.get?.('content-type') || '';
+    const raw = (await result.text()).trim();
+    if (type.includes('text/html')) confirmed = false;
+    else if (!raw) confirmed = true;
+    else confirmed = JSON.parse(raw).ok !== false;
+  } catch {
+    confirmed = false;
+  }
+
+  if (!confirmed) return response.status(502).json({ error: 'Mail did not go through' });
   return response.status(204).end();
 }
 

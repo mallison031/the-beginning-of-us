@@ -52,7 +52,10 @@ test.describe('POST /api/receipt', () => {
   test('mails a receipt link carrying the name and the answer', async () => {
     const sent = [];
     const original = globalThis.fetch;
-    globalThis.fetch = async (url, options) => { sent.push({ url, options }); return { ok: true }; };
+    globalThis.fetch = async (url, options) => {
+      sent.push({ url, options });
+      return { ok: true, headers: { get: () => 'application/json' }, text: async () => '{"ok":true}' };
+    };
     try {
       const state = await call(
         { email: 'amara@example.com', answer: 'no', name: ' Amara  Bello ' },
@@ -80,7 +83,29 @@ test.describe('POST /api/receipt', () => {
 
   test('reports a failed mail instead of pretending it went out', async () => {
     const original = globalThis.fetch;
-    globalThis.fetch = async () => ({ ok: false, status: 500 });
+    globalThis.fetch = async () => ({ ok: false, status: 500, headers: { get: () => 'application/json' }, text: async () => '' });
+    try {
+      const state = await call({ email: 'amara@example.com', answer: 'yes', name: 'Amara' }, { webhook: 'https://mail.test/hook' });
+      expect(state.status).toBe(502);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  test('does not trust a 200 that carries an error page', async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = async () => ({ ok: true, headers: { get: () => 'text/html' }, text: async () => '<html>Sorry, unable to open the file</html>' });
+    try {
+      const state = await call({ email: 'amara@example.com', answer: 'yes', name: 'Amara' }, { webhook: 'https://mail.test/hook' });
+      expect(state.status).toBe(502);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  test('does not trust a webhook that says it did not send', async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = async () => ({ ok: true, headers: { get: () => 'application/json' }, text: async () => '{"ok":false}' });
     try {
       const state = await call({ email: 'amara@example.com', answer: 'yes', name: 'Amara' }, { webhook: 'https://mail.test/hook' });
       expect(state.status).toBe(502);
