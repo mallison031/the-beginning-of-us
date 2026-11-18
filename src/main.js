@@ -56,10 +56,17 @@ app.innerHTML = `
     <span class="cover-mark" aria-hidden="true">${doodleHeart}</span>
     <span class="cover-eyebrow">A LITTLE NOTE BEFORE WE START</span>
     <p class="cover-title">the beginning<br><em>of us.</em></p>
-    <label class="cover-field" for="visitor-name">
-      <span>Your name</span>
-      <input id="visitor-name" name="name" type="text" maxlength="40" autocomplete="given-name" placeholder="type it here">
-    </label>
+    <div class="cover-fields">
+      <label class="cover-field" for="visitor-name">
+        <span>Your name</span>
+        <input id="visitor-name" name="name" type="text" maxlength="40" autocomplete="given-name" placeholder="type it here">
+      </label>
+      <label class="cover-field" for="visitor-email">
+        <span>Your email <em>optional</em></span>
+        <input id="visitor-email" name="email" type="email" maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com">
+      </label>
+    </div>
+    <p class="cover-error" role="status" aria-live="polite"></p>
     <span class="cover-hint">Turn your sound up. This one comes with a song.</span>
     <button class="cover-cta" type="button">Tap to begin ${icon('heart')}</button>
   </div>
@@ -68,7 +75,14 @@ const main = document.querySelector('#main');
 const motionToggle = document.querySelector('.motion-toggle');
 const cover = document.querySelector('.cover');
 const coverName = document.querySelector('#visitor-name');
+const coverEmail = document.querySelector('#visitor-email');
+const coverError = document.querySelector('.cover-error');
 let visitorName = '';
+let visitorEmail = '';
+
+function looksLikeEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
+}
 
 function updateMotion() {
   document.documentElement.dataset.motion = motionEnabled ? 'on' : 'off';
@@ -178,7 +192,7 @@ function showQuestion() {
   `;
   main.querySelector('.back-button').addEventListener('click', () => showIntro({ focus: true }));
   main.querySelector('.accept-button').addEventListener('click', () => {
-    reportAnswer('yes', visitorName);
+    reportAnswer('yes', { name: visitorName, email: visitorEmail });
     showAccepted();
   });
   const noButton = main.querySelector('.decline-button');
@@ -198,7 +212,7 @@ function showQuestion() {
       touchDodged = false;
       return;
     }
-    reportAnswer('no', visitorName);
+    reportAnswer('no', { name: visitorName, email: visitorEmail });
     showDeclined();
   });
   focusHeading();
@@ -326,28 +340,43 @@ document.querySelector('.wordmark').addEventListener('click', (event) => {
   showIntro({ focus: true });
 });
 
+function readCover() {
+  const email = coverEmail.value.trim();
+  if (email && !looksLikeEmail(email)) {
+    coverError.textContent = 'That email looks a little off — mind checking it?';
+    coverEmail.focus({ preventScroll: true });
+    return false;
+  }
+  coverError.textContent = '';
+  visitorName = coverName.value.replace(/\s+/g, ' ').trim().slice(0, 40);
+  visitorEmail = email.slice(0, 254);
+  return true;
+}
+
 function dismissCover({ keyboard = false } = {}) {
   if (!coverOpen) return;
+  if (!readCover()) return;
   coverOpen = false;
-  visitorName = coverName.value.replace(/\s+/g, ' ').trim().slice(0, 40);
   startIntroAudio();
   cover.inert = true;
   cover.classList.add('is-dismissed');
   document.querySelector('.site-shell').removeAttribute('inert');
   document.querySelector('.skip-link')?.removeAttribute('inert');
   if (keyboard) main.querySelector('.envelope').focus({ preventScroll: true });
-  else coverName.blur();
+  else document.activeElement?.blur();
   window.setTimeout(() => cover.remove(), 520);
 }
 
 cover.querySelector('.cover-cta').addEventListener('click', (event) => {
   dismissCover({ keyboard: event.detail === 0 });
 });
-coverName.addEventListener('keydown', (event) => {
-  if (event.key !== 'Enter') return;
-  event.preventDefault();
-  dismissCover({ keyboard: true });
-});
+for (const field of [coverName, coverEmail]) {
+  field.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    dismissCover({ keyboard: true });
+  });
+}
 document.querySelector('.skip-link').setAttribute('inert', '');
 coverName.focus({ preventScroll: true });
 

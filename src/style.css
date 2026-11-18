@@ -54,9 +54,14 @@ button { background: none; }
 .cover-eyebrow { font-size: 9px; letter-spacing: 2.4px; font-weight: 500; color: var(--accent); }
 .cover-title { display: block; max-width: 720px; margin: 26px 0 20px; font: 400 clamp(52px, 8vw, 92px)/0.98 var(--display); letter-spacing: -2.6px; text-wrap: balance; }
 .cover-title em { color: var(--accent); }
-.cover-field { display: flex; flex-direction: column; gap: 10px; width: min(320px, 78vw); margin-top: 30px; }
+.cover-fields { display: flex; flex-direction: column; gap: 18px; width: min(320px, 78vw); margin-top: 30px; }
+.cover-field { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .cover-field > span { font-size: 9px; letter-spacing: 2.4px; font-weight: 500; color: var(--muted); text-transform: uppercase; }
+.cover-field > span em { font-style: normal; letter-spacing: 1.6px; font-weight: 400; }
+.cover-error { min-height: 0; margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--accent-dark); }
+.cover-error:empty { display: none; }
 .cover-field input { width: 100%; padding: 8px 2px 12px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--ink); font: 24px/1.2 var(--display); text-align: center; }
+.cover-field input[type="email"] { font-size: 17px; letter-spacing: 0.2px; }
 .cover-field input::placeholder { color: var(--muted); font-style: italic; opacity: 0.7; }
 .cover-field input:focus-visible { outline: none; border-bottom-color: var(--accent); }
 .cover-hint { margin-top: 26px; font-size: 14px; line-height: 1.8; color: var(--muted); max-width: 380px; }
@@ -66,7 +71,7 @@ button { background: none; }
   .cover { padding: 26px 20px; }
   .cover-mark { width: 48px; height: 46px; margin-bottom: 16px; }
   .cover-title { margin: 14px 0 10px; font-size: clamp(38px, 11vw, 58px); letter-spacing: -1.6px; }
-  .cover-field { margin-top: 18px; }
+  .cover-fields { margin-top: 18px; gap: 12px; }
   .cover-hint { margin-top: 16px; font-size: 13px; }
   .cover-cta { margin-top: 20px; padding-top: 16px; font-size: 24px; }
 }
